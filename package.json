@@ -1,0 +1,9 @@
+{
+    "name": "8puzzle-cie725b-20240801054",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node --test"
+    }
+}
