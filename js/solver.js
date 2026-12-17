@@ -1,66 +1,175 @@
 // solver.js: algoritma pencarian solusi 8 Puzzle (tanpa DOM).
-import { toKey, isGoal, isSolvable, neighbors } from './puzzle.js';
+import { SIZE, toKey, isGoal, isSolvable, neighbors } from "./puzzle.js";
 
 // Ubah key string kembali menjadi array state.
 function fromKey(key) {
-    return key.split('').map(Number);
+  return key.split("").map(Number);
 }
 
 // Telusuri parent dari goal kembali ke start, lalu balik urutannya.
 function reconstructPath(parent, goalKey) {
-    const path = [];
-    for (let key = goalKey; key !== null; key = parent.get(key)) {
-        path.push(fromKey(key));
-    }
-    return path.reverse();
+  const path = [];
+  for (let key = goalKey; key !== null; key = parent.get(key)) {
+    path.push(fromKey(key));
+  }
+  return path.reverse();
 }
 
 // Bentuk hasil yang sama untuk semua algoritma (lihat docs/architecture.md).
 function makeResult(algorithm, path, nodesExpanded, startTime) {
-    return {
-        algorithm,
-        found: path !== null,
-        path: path ?? [],
-        moves: path ? path.length - 1 : -1,
-        nodesExpanded,
-        timeMs: performance.now() - startTime,
-    };
+  return {
+    algorithm,
+    found: path !== null,
+    path: path ?? [],
+    moves: path ? path.length - 1 : -1,
+    nodesExpanded,
+    timeMs: performance.now() - startTime,
+  };
 }
 
 // Breadth-First Search: jelajahi state level demi level memakai queue (FIFO).
 // Selalu menemukan solusi dengan jumlah langkah minimum.
 export function bfs(start) {
-    const startTime = performance.now();
-    if (!isSolvable(start)) return makeResult('bfs', null, 0, startTime);
+  const startTime = performance.now();
+  if (!isSolvable(start)) return makeResult("bfs", null, 0, startTime);
 
-    const startKey = toKey(start);
-    const parent = new Map([[startKey, null]]); // sekaligus berfungsi sebagai visited set
-    const queue = [start];
-    let head = 0; // pointer depan queue; lebih cepat daripada queue.shift()
-    let nodesExpanded = 0;
+  const startKey = toKey(start);
+  const parent = new Map([[startKey, null]]); // sekaligus berfungsi sebagai visited set
+  const queue = [start];
+  let head = 0; // pointer depan queue; lebih cepat daripada queue.shift()
+  let nodesExpanded = 0;
 
-    while (head < queue.length) {
-        const state = queue[head++];
-        nodesExpanded++;
-        const key = toKey(state);
+  while (head < queue.length) {
+    const state = queue[head++];
+    nodesExpanded++;
+    const key = toKey(state);
 
-        if (isGoal(state)) {
-            return makeResult('bfs', reconstructPath(parent, key), nodesExpanded, startTime);
-        }
-
-        for (const next of neighbors(state)) {
-            const nextKey = toKey(next);
-            if (!parent.has(nextKey)) {
-                parent.set(nextKey, key);
-                queue.push(next);
-            }
-        }
+    if (isGoal(state)) {
+      return makeResult(
+        "bfs",
+        reconstructPath(parent, key),
+        nodesExpanded,
+        startTime,
+      );
     }
-    return makeResult('bfs', null, nodesExpanded, startTime);
+
+    for (const next of neighbors(state)) {
+      const nextKey = toKey(next);
+      if (!parent.has(nextKey)) {
+        parent.set(nextKey, key);
+        queue.push(next);
+      }
+    }
+  }
+  return makeResult("bfs", null, nodesExpanded, startTime);
+}
+
+// Manhattan distance: total jarak (baris + kolom) setiap angka ke posisi goal.
+// Angka 0 tidak dihitung agar heuristik tetap admissible.
+export function manhattan(state) {
+  let distance = 0;
+  for (let i = 0; i < state.length; i++) {
+    const value = state[i];
+    if (value === 0) continue;
+    const goalIndex = value - 1;
+    distance += Math.abs(Math.floor(i / SIZE) - Math.floor(goalIndex / SIZE));
+    distance += Math.abs((i % SIZE) - (goalIndex % SIZE));
+  }
+  return distance;
+}
+
+// MinHeap untuk A*: selalu periksa node dengan f terkecil lebih dulu.
+class MinHeap {
+  constructor() {
+    this.heap = [];
+  }
+
+  get size() {
+    return this.heap.length;
+  }
+
+  push(node) {
+    const items = this.heap;
+    items.push(node);
+    let i = items.length - 1;
+    while (i > 0) {
+      const up = Math.floor((i - 1) / 2);
+      if (items[up].f <= items[i].f) break;
+      [items[up], items[i]] = [items[i], items[up]];
+      i = up;
+    }
+  }
+
+  pop() {
+    const items = this.heap;
+    const top = items[0];
+    const last = items.pop();
+    if (items.length > 0) {
+      items[0] = last;
+      let i = 0;
+      while (true) {
+        const left = 2 * i + 1;
+        const right = left + 1;
+        let smallest = i;
+        if (left < items.length && items[left].f < items[smallest].f)
+          smallest = left;
+        if (right < items.length && items[right].f < items[smallest].f)
+          smallest = right;
+        if (smallest === i) break;
+        [items[smallest], items[i]] = [items[i], items[smallest]];
+        i = smallest;
+      }
+    }
+    return top;
+  }
+}
+
+// A*: selalu periksa node dengan f(n) = g(n) + h(n) terkecil lebih dulu.
+// g = langkah dari start, h = Manhattan distance ke goal.
+export function astar(start) {
+  const startTime = performance.now();
+  if (!isSolvable(start)) return makeResult("astar", null, 0, startTime);
+
+  const startKey = toKey(start);
+  const parent = new Map([[startKey, null]]);
+  const bestG = new Map([[startKey, 0]]); // g terkecil yang diketahui untuk setiap state
+  const closed = new Set(); // state yang sudah selesai diperiksa
+  const open = new MinHeap();
+  open.push({ state: start, g: 0, f: manhattan(start) });
+  let nodesExpanded = 0;
+
+  while (open.size > 0) {
+    const { state, g } = open.pop();
+    const key = toKey(state);
+    if (closed.has(key)) continue; // salinan lama dengan f lebih besar
+    closed.add(key);
+    nodesExpanded++;
+
+    if (isGoal(state)) {
+      return makeResult(
+        "astar",
+        reconstructPath(parent, key),
+        nodesExpanded,
+        startTime,
+      );
+    }
+
+    for (const next of neighbors(state)) {
+      const nextKey = toKey(next);
+      const nextG = g + 1;
+      if (nextG < (bestG.get(nextKey) ?? Infinity)) {
+        bestG.set(nextKey, nextG);
+        parent.set(nextKey, key);
+        open.push({ state: next, g: nextG, f: nextG + manhattan(next) });
+      }
+    }
+  }
+  return makeResult("astar", null, nodesExpanded, startTime);
 }
 
 // Pintu masuk tunggal untuk UI, worker, benchmark, dan test.
-export function solve(start, algorithm = 'bfs') {
-    if (algorithm === 'bfs') return bfs(start);
-    throw new Error(`Algoritma tidak dikenal: ${algorithm}`);
+export function solve(start, algorithm = "bfs") {
+  if (algorithm === "bfs") return bfs(start);
+  if (algorithm === "astar") return astar(start);
+  throw new Error(`Algoritma tidak dikenal: ${algorithm}`);
 }
