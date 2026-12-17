@@ -1,7 +1,9 @@
 // ui.js: tampilan dan interaksi. Logika papan ada di puzzle.js, pencarian di worker.js.
-import { SIZE, GOAL, isGoal, isSolvable, moveTile, parseState, randomState } from './puzzle.js';
+import { SIZE, GOAL, NEIGHBORS, isGoal, isSolvable, moveTile, parseState, randomState } from './puzzle.js';
 
-const NAMES = { bfs: 'BFS', astar: 'A*' };
+const ALGORITHMS = ['bfs', 'astar'];
+const READY = 'Giliranmu: klik kotak bergaris oranye untuk menggesernya.';
+const UNSOLVABLE = 'Susunan ini tidak mungkin diselesaikan (inversion ganjil). Coba susunan lain.';
 const $ = (id) => document.getElementById(id);
 
 let puzzle = [1, 2, 3, 4, 0, 6, 7, 5, 8]; // soal yang dikirim ke solver
@@ -10,7 +12,8 @@ let path = []; // langkah solusi yang sedang dimuat
 let step = 0;
 let manualMoves = 0;
 let searching = false;
-let autoPlay = false;
+let purpose = 'solve'; // alasan pencarian: 'solve', 'hint', atau 'compare'
+let hintValue = null; // angka kotak yang disarankan AI
 let timer = null; // tidak null selama animasi berjalan
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -35,11 +38,14 @@ function setStatus(message, isError = false) {
 // Samakan seluruh tampilan dengan isi variabel di atas.
 function render() {
   const locked = searching || timer !== null;
+  const movable = NEIGHBORS[board.indexOf(0)];
   for (const { value, tile } of tiles) {
     const index = board.indexOf(value);
     tile.style.setProperty('--row', Math.floor(index / SIZE));
     tile.style.setProperty('--col', index % SIZE);
     tile.classList.toggle('correct', GOAL[index] === value);
+    tile.classList.toggle('movable', !locked && !isGoal(board) && movable.includes(index));
+    tile.classList.toggle('hint', value === hintValue);
     tile.disabled = locked;
   }
 
@@ -48,14 +54,15 @@ function render() {
   $('step').textContent = `${step} / ${lastStep}`;
   $('play').textContent = timer === null ? 'Putar' : 'Jeda';
 
-  for (const id of ['solve', 'compare', 'shuffle', 'reset', 'apply']) $(id).disabled = locked;
-  $('play').disabled = searching || lastStep === 0;
+  for (const id of ['solve', 'hint', 'compare', 'shuffle', 'reset', 'apply']) $(id).disabled = locked;
+  $('player').hidden = lastStep === 0;
+  $('play').disabled = searching;
   $('first').disabled = $('prev').disabled = locked || step === 0;
   $('last').disabled = $('next').disabled = locked || step === lastStep;
 }
 
 function clearResults() {
-  for (const algorithm of Object.keys(NAMES)) {
+  for (const algorithm of ALGORITHMS) {
     for (const field of ['moves', 'nodes', 'time']) $(`${algorithm}-${field}`).textContent = '-';
   }
 }
@@ -66,6 +73,7 @@ function setPuzzle(state, moves = 0) {
   board = state;
   path = [];
   step = 0;
+  hintValue = null;
   manualMoves = moves;
   clearResults();
   render();
@@ -76,16 +84,19 @@ function manualMove(tileIndex) {
   const next = moveTile(board, tileIndex);
   if (next === null) return;
   setPuzzle(next, manualMoves + 1);
-  setStatus(isGoal(next) ? 'Puzzle selesai!' : 'Siap. Klik kotak di sebelah ruang kosong.');
+  setStatus(isGoal(next) ? `Selamat, puzzle selesai dalam ${manualMoves} langkah!` : READY);
 }
 
-function search(algorithms, playWhenDone) {
+function search(algorithms, reason) {
   searching = true;
-  autoPlay = playWhenDone;
+  purpose = reason;
+  // Petunjuk berlaku untuk papan yang tampil; lainnya mengulang soal dari awal.
+  if (reason === 'hint' && board !== puzzle) setPuzzle(board, manualMoves);
   board = puzzle;
   path = [];
   step = 0;
-  setStatus(`Mencari solusi dengan ${algorithms.map((a) => NAMES[a]).join(' dan ')}...`);
+  hintValue = null;
+  setStatus(reason === 'compare' ? 'Membandingkan A* dan BFS...' : 'AI sedang berpikir...');
   render();
   worker.postMessage({ state: puzzle, algorithms });
 }
@@ -99,14 +110,27 @@ worker.onmessage = (event) => {
     $(`${algorithm}-time`).textContent = timeMs.toLocaleString('id-ID', { maximumFractionDigits: 1 });
   }
 
-  const result = results.at(-1);
-  path = result.path;
-  if (!result.found) setStatus('Puzzle ini tidak bisa diselesaikan (inversion ganjil).', true);
-  else if (result.moves === 0) setStatus('Papan sudah dalam posisi selesai.');
-  else setStatus(`Solusi ditemukan: ${result.moves} langkah.`);
-
-  if (autoPlay && result.moves > 0) play();
-  else render();
+  const result = results.find(({ algorithm }) => algorithm === 'astar');
+  if (result.moves < 1) {
+    setStatus(result.found ? 'Puzzle sudah selesai. Klik Acak puzzle untuk mulai lagi.' : UNSOLVABLE, !result.found);
+    render();
+  } else if (purpose === 'hint') {
+    // Kotak yang harus digeser = isi posisi yang menjadi kosong di langkah berikutnya.
+    hintValue = board[result.path[1].indexOf(0)];
+    setStatus(`Petunjuk AI: geser kotak ${hintValue}. Sisa ${result.moves} langkah.`);
+    render();
+  } else {
+    path = result.path;
+    if (purpose === 'solve') {
+      setStatus(`AI menemukan jalan tersingkat: ${result.moves} langkah. Perhatikan papannya.`);
+      play();
+    } else {
+      const bfs = results.find(({ algorithm }) => algorithm === 'bfs');
+      const ratio = (bfs.nodesExpanded / result.nodesExpanded).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+      setStatus(`Keduanya butuh ${result.moves} langkah, tetapi BFS memeriksa ${ratio} kali lebih banyak node daripada A*.`);
+      render();
+    }
+  }
 };
 
 worker.onerror = () => {
@@ -133,7 +157,7 @@ function play() {
     goToStep(step + 1);
     if (step === path.length - 1) {
       pause();
-      setStatus(`Puzzle selesai dalam ${step} langkah!`);
+      setStatus(`AI menyelesaikan puzzle dalam ${step} langkah!`);
     } else {
       timer = setTimeout(tick, Number($('delay').value));
     }
@@ -142,17 +166,16 @@ function play() {
   render();
 }
 
-$('solve').addEventListener('click', () => {
-  search([document.querySelector('input[name="algorithm"]:checked').value], true);
-});
-$('compare').addEventListener('click', () => search(['bfs', 'astar'], false));
+$('solve').addEventListener('click', () => search(['astar'], 'solve'));
+$('hint').addEventListener('click', () => search(['astar'], 'hint'));
+$('compare').addEventListener('click', () => search(['bfs', 'astar'], 'compare'));
 $('shuffle').addEventListener('click', () => {
   setPuzzle(randomState());
-  setStatus('Puzzle acak siap. Klik Solve atau geser sendiri.');
+  setStatus(READY);
 });
 $('reset').addEventListener('click', () => {
   setPuzzle([...GOAL]);
-  setStatus('Papan kembali ke posisi selesai.');
+  setStatus('Papan kembali ke target. Klik Acak puzzle untuk mulai lagi.');
 });
 
 $('input-form').addEventListener('submit', (event) => {
@@ -161,10 +184,10 @@ $('input-form').addEventListener('submit', (event) => {
   if (state === null) {
     setStatus('Input salah. Masukkan angka 0 sampai 8, masing-masing satu kali.', true);
   } else if (!isSolvable(state)) {
-    setStatus('Puzzle ini tidak bisa diselesaikan (inversion ganjil).', true);
+    setStatus(UNSOLVABLE, true);
   } else {
     setPuzzle(state);
-    setStatus('Puzzle dari input siap. Klik Solve.');
+    setStatus('Susunan diterapkan. Klik Selesaikan dengan AI atau Bandingkan.');
   }
 });
 
@@ -177,14 +200,23 @@ $('delay').addEventListener('input', () => {
   $('delay-text').textContent = $('delay').value;
 });
 
+$('help-open').addEventListener('click', () => $('help').showModal());
+// Klik di luar jendela bantuan juga menutupnya.
+$('help').addEventListener('click', (event) => {
+  const { left, right, top, bottom } = $('help').getBoundingClientRect();
+  const { clientX: x, clientY: y, detail } = event;
+  // detail bernilai 0 jika tombol ditekan lewat keyboard
+  if (detail > 0 && (x < left || x > right || y < top || y > bottom)) $('help').close();
+});
+
 // Tombol panah menggeser kotak ke ruang kosong, misalnya panah atas
 // menggeser kotak di bawah ruang kosong ke atas.
 const ARROWS = { ArrowUp: SIZE, ArrowDown: -SIZE, ArrowLeft: 1, ArrowRight: -1 };
 document.addEventListener('keydown', (event) => {
-  if (!(event.key in ARROWS) || event.target.tagName === 'INPUT') return;
+  if (!(event.key in ARROWS) || event.target.tagName === 'INPUT' || $('help').open) return;
   event.preventDefault();
   manualMove(board.indexOf(0) + ARROWS[event.key]);
 });
 
 render();
-setStatus('Siap. Klik kotak di sebelah ruang kosong.');
+setStatus(READY);

@@ -9,52 +9,63 @@
 </head>
 <body>
   <header>
-    <h1>8 Puzzle Solver</h1>
-    <p>BFS vs A* (Manhattan distance)</p>
+    <div>
+      <h1>8 Puzzle Solver</h1>
+      <p>Susun sendiri, atau biarkan AI menyelesaikannya.</p>
+    </div>
+    <button id="help-open" type="button" aria-haspopup="dialog"><span class="help-icon" aria-hidden="true">?</span> Bantuan</button>
   </header>
 
   <main>
-    <section aria-label="Papan puzzle">
+    <section class="play" aria-label="Papan puzzle">
+      <p id="status" class="status" role="status" aria-live="polite">Memuat... Jika pesan ini tidak hilang, buka halaman lewat Live Server.</p>
       <div id="board" class="board"></div>
-      <p>Langkah manual: <strong id="manual-moves">0</strong></p>
-
-      <div class="buttons controls" role="group" aria-label="Kontrol animasi">
-        <button id="first" type="button">Awal</button>
-        <button id="prev" type="button">Mundur</button>
-        <button id="play" type="button">Putar</button>
-        <button id="next" type="button">Maju</button>
-        <button id="last" type="button">Akhir</button>
-      </div>
-      <p>Langkah solusi: <strong id="step">0 / 0</strong></p>
-      <label for="delay">Jeda per langkah: <span id="delay-text">300</span> ms</label>
-      <input id="delay" type="range" min="100" max="1000" step="50" value="300">
-    </section>
-
-    <section class="panel" aria-label="Pengaturan dan hasil">
-      <fieldset>
-        <legend>Algoritma</legend>
-        <label><input type="radio" name="algorithm" value="astar" checked> A* Manhattan</label>
-        <label><input type="radio" name="algorithm" value="bfs"> BFS</label>
-      </fieldset>
-
+      <p>Langkah kamu: <strong id="manual-moves">0</strong></p>
       <div class="buttons">
-        <button id="solve" type="button" class="primary">Solve</button>
-        <button id="shuffle" type="button">Acak</button>
+        <button id="shuffle" type="button">Acak puzzle</button>
         <button id="reset" type="button">Reset</button>
       </div>
+    </section>
 
+    <section class="panel ai" aria-labelledby="ai-title">
+      <div>
+        <h2 id="ai-title">Bantuan AI</h2>
+        <p>AI memakai algoritma A* untuk mencari jalan tersingkat ke target.</p>
+      </div>
+      <button id="solve" type="button" class="primary">Selesaikan dengan AI</button>
+      <button id="hint" type="button">Beri petunjuk 1 langkah</button>
+
+      <div id="player" hidden>
+        <p>Langkah AI: <strong id="step">0 / 0</strong></p>
+        <div class="buttons controls" role="group" aria-label="Kontrol animasi">
+          <button id="first" type="button">Awal</button>
+          <button id="prev" type="button">Mundur</button>
+          <button id="play" type="button">Putar</button>
+          <button id="next" type="button">Maju</button>
+          <button id="last" type="button">Akhir</button>
+        </div>
+        <label for="delay">Jeda per langkah: <span id="delay-text">500</span> ms</label>
+        <input id="delay" type="range" min="100" max="1000" step="50" value="500">
+      </div>
+    </section>
+
+    <section class="panel test" aria-labelledby="test-title">
+      <div>
+        <h2 id="test-title">Uji algoritma: A* vs BFS</h2>
+        <p>BFS mencoba semua kemungkinan tanpa perkiraan. A* memakai perkiraan jarak (Manhattan distance), jadi lebih hemat.</p>
+      </div>
       <form id="input-form">
-        <label for="input">Input manual (0 = kotak kosong)</label>
+        <label for="input">Susunan sendiri (0 = ruang kosong)</label>
         <div class="input-row">
           <input id="input" type="text" autocomplete="off" placeholder="8,6,7,2,5,4,3,0,1">
           <button id="apply" type="submit">Terapkan</button>
         </div>
       </form>
-
+      <button id="compare" type="button">Bandingkan A* dan BFS</button>
       <table>
         <caption>Hasil</caption>
         <thead>
-          <tr><th scope="col">Ukuran</th><th scope="col">BFS</th><th scope="col">A*</th></tr>
+          <tr><th scope="col">Ukuran</th><th scope="col">BFS</th><th scope="col">A* (AI)</th></tr>
         </thead>
         <tbody>
           <tr><th scope="row">Langkah</th><td id="bfs-moves">-</td><td id="astar-moves">-</td></tr>
@@ -62,10 +73,27 @@
           <tr><th scope="row">Waktu (ms)</th><td id="bfs-time">-</td><td id="astar-time">-</td></tr>
         </tbody>
       </table>
-      <button id="compare" type="button">Bandingkan BFS vs A*</button>
     </section>
   </main>
 
-  <p id="status" class="status" role="status" aria-live="polite">Memuat... Jika pesan ini tidak hilang, buka halaman lewat Live Server.</p>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Cara bermain</h2>
+    <figure>
+      <div class="target" role="img" aria-label="Target: 1 2 3, 4 5 6, 7 8, lalu ruang kosong">
+        <span>1</span><span>2</span><span>3</span>
+        <span>4</span><span>5</span><span>6</span>
+        <span>7</span><span>8</span>
+      </div>
+      <figcaption>Susun angka seperti ini</figcaption>
+    </figure>
+    <ol>
+      <li>Klik kotak bergaris oranye untuk menggesernya ke ruang kosong.</li>
+      <li>Kotak berubah hijau jika posisinya sudah benar.</li>
+      <li>Bingung? Klik <strong>Beri petunjuk 1 langkah</strong> atau <strong>Selesaikan dengan AI</strong>.</li>
+    </ol>
+    <form method="dialog">
+      <button class="primary">Mengerti</button>
+    </form>
+  </dialog>
 </body>
 </html>
