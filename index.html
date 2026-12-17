@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>8 Puzzle Solver</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/ui.js"></script>
+</head>
+<body>
+  <header>
+    <h1>8 Puzzle Solver</h1>
+    <p>BFS vs A* (Manhattan distance)</p>
+  </header>
+
+  <main>
+    <section aria-label="Papan puzzle">
+      <div id="board" class="board"></div>
+      <p>Langkah manual: <strong id="manual-moves">0</strong></p>
+
+      <div class="buttons controls" role="group" aria-label="Kontrol animasi">
+        <button id="first" type="button">Awal</button>
+        <button id="prev" type="button">Mundur</button>
+        <button id="play" type="button">Putar</button>
+        <button id="next" type="button">Maju</button>
+        <button id="last" type="button">Akhir</button>
+      </div>
+      <p>Langkah solusi: <strong id="step">0 / 0</strong></p>
+      <label for="delay">Jeda per langkah: <span id="delay-text">300</span> ms</label>
+      <input id="delay" type="range" min="100" max="1000" step="50" value="300">
+    </section>
+
+    <section class="panel" aria-label="Pengaturan dan hasil">
+      <fieldset>
+        <legend>Algoritma</legend>
+        <label><input type="radio" name="algorithm" value="astar" checked> A* Manhattan</label>
+        <label><input type="radio" name="algorithm" value="bfs"> BFS</label>
+      </fieldset>
+
+      <div class="buttons">
+        <button id="solve" type="button" class="primary">Solve</button>
+        <button id="shuffle" type="button">Acak</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+
+      <form id="input-form">
+        <label for="input">Input manual (0 = kotak kosong)</label>
+        <div class="input-row">
+          <input id="input" type="text" autocomplete="off" placeholder="8,6,7,2,5,4,3,0,1">
+          <button id="apply" type="submit">Terapkan</button>
+        </div>
+      </form>
+
+      <table>
+        <caption>Hasil</caption>
+        <thead>
+          <tr><th scope="col">Ukuran</th><th scope="col">BFS</th><th scope="col">A*</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Langkah</th><td id="bfs-moves">-</td><td id="astar-moves">-</td></tr>
+          <tr><th scope="row">Node diperiksa</th><td id="bfs-nodes">-</td><td id="astar-nodes">-</td></tr>
+          <tr><th scope="row">Waktu (ms)</th><td id="bfs-time">-</td><td id="astar-time">-</td></tr>
+        </tbody>
+      </table>
+      <button id="compare" type="button">Bandingkan BFS vs A*</button>
+    </section>
+  </main>
+
+  <p id="status" class="status" role="status" aria-live="polite">Memuat... Jika pesan ini tidak hilang, buka halaman lewat Live Server.</p>
+</body>
+</html>
