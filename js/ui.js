@@ -67,16 +67,23 @@ function render() {
   $('board').classList.toggle('live', visual !== null);
   for (const id of ['solve', 'hint', 'compare', 'run-bfs', 'run-astar', 'shuffle', 'reset', 'apply']) $(id).disabled = locked;
   $('stop').hidden = visual === null;
+  $('compare').hidden = visual !== null;
+  if (visual === null) delete $('results').dataset.live;
+  else $('results').dataset.live = visual;
   $('player').hidden = lastStep === 0;
   $('play').disabled = searching;
   $('first').disabled = $('prev').disabled = locked || step === 0;
   $('last').disabled = $('next').disabled = locked || step === lastStep;
 }
 
+const FIELDS = ['moves', 'nodes', 'g', 'h', 'f', 'frontier', 'time'];
+
+function clearColumn(algorithm) {
+  for (const field of FIELDS) $(`${algorithm}-${field}`).textContent = '-';
+}
+
 function clearResults() {
-  for (const algorithm of ALGORITHMS) {
-    for (const field of ['moves', 'nodes', 'time']) $(`${algorithm}-${field}`).textContent = '-';
-  }
+  ALGORITHMS.forEach(clearColumn);
 }
 
 // Ganti soal: hasil dan animasi dari soal lama dihapus.
@@ -127,21 +134,20 @@ function visualize(algorithm) {
   path = [];
   step = 0;
   hintValue = null;
-  $('process').hidden = false;
-  $('process-title').textContent = `Proses ${NAMES[algorithm]}`;
-  for (const field of ['nodes', 'g', 'h', 'f', 'frontier']) $(`process-${field}`).textContent = '-';
-  setStatus(`${NAMES[algorithm]} sedang mencari. Perhatikan papan dan angka di panel Uji algoritma.`);
+  clearColumn(algorithm);
+  setStatus(`${NAMES[algorithm]} sedang mencari. Papan menampilkan susunan yang sedang diperiksa.`);
   render();
   worker.postMessage({ type: 'visualize', state: puzzle, algorithm, speed: SPEEDS[$('speed').value] });
 }
 
-function showProgress({ state, nodesExpanded, g, h, f, frontier }) {
+// Angka proses ditulis langsung ke kolom algoritma yang sedang berjalan di tabel hasil.
+function showProgress({ algorithm, state, nodesExpanded, g, h, f, frontier }) {
   board = state;
-  $('process-nodes').textContent = nodesExpanded.toLocaleString('id-ID');
-  $('process-g').textContent = g;
-  $('process-h').textContent = h ?? '-';
-  $('process-f').textContent = f ?? '-';
-  $('process-frontier').textContent = frontier.toLocaleString('id-ID');
+  $(`${algorithm}-nodes`).textContent = nodesExpanded.toLocaleString('id-ID');
+  $(`${algorithm}-g`).textContent = g;
+  $(`${algorithm}-h`).textContent = h ?? '-';
+  $(`${algorithm}-f`).textContent = f ?? '-';
+  $(`${algorithm}-frontier`).textContent = frontier.toLocaleString('id-ID');
   render();
 }
 
