@@ -20,10 +20,10 @@
     <section class="play" aria-label="Papan puzzle">
       <p id="status" class="status" role="status" aria-live="polite">Memuat... Jika pesan ini tidak hilang, buka halaman lewat Live Server.</p>
       <div id="board" class="board"></div>
-      <p>Langkah kamu: <strong id="manual-moves">0</strong></p>
-      <div class="buttons">
+      <div class="buttons board-actions">
         <button id="shuffle" type="button">Acak puzzle</button>
         <button id="reset" type="button">Reset</button>
+        <span>Langkah kamu: <strong id="manual-moves">0</strong></span>
       </div>
     </section>
 
@@ -50,10 +50,7 @@
     </section>
 
     <section class="panel test" aria-labelledby="test-title">
-      <div>
-        <h2 id="test-title">Uji algoritma: A* vs BFS</h2>
-        <p>BFS mencoba semua kemungkinan tanpa perkiraan. A* memakai perkiraan jarak (Manhattan distance), jadi lebih hemat.</p>
-      </div>
+      <h2 id="test-title">Uji algoritma: A* vs BFS</h2>
       <form id="input-form">
         <label for="input">Susunan sendiri (0 = ruang kosong)</label>
         <div class="input-row">
@@ -65,40 +62,33 @@
         <button id="run-bfs" type="button">Jalankan BFS</button>
         <button id="run-astar" type="button">Jalankan A*</button>
       </div>
-      <div>
-        <label for="speed">Kecepatan proses</label>
+      <div class="speed-row">
+        <label for="speed">Kecepatan</label>
         <select id="speed">
           <option value="slow">Lambat: 2 node/detik</option>
           <option value="medium" selected>Sedang: 20 node/detik</option>
           <option value="fast">Cepat: &plusmn;1.000 node/detik</option>
-          <option value="max">Sangat cepat: puzzle sulit</option>
+          <option value="max">Sangat cepat</option>
         </select>
       </div>
-
-      <div id="process" class="process" hidden>
-        <p><strong id="process-title">Proses BFS</strong>: papan menampilkan susunan yang sedang diperiksa.</p>
-        <dl>
-          <dt>Node diperiksa</dt><dd id="process-nodes">0</dd>
-          <dt>g: langkah dari awal</dt><dd id="process-g">-</dd>
-          <dt>h: perkiraan sisa langkah</dt><dd id="process-h">-</dd>
-          <dt>f = g + h</dt><dd id="process-f">-</dd>
-          <dt>Menunggu diperiksa</dt><dd id="process-frontier">-</dd>
-        </dl>
-        <button id="stop" type="button">Hentikan</button>
-      </div>
-
-      <button id="compare" type="button">Bandingkan keduanya sekaligus</button>
-      <table>
-        <caption>Hasil</caption>
+      <table id="results">
         <thead>
-          <tr><th scope="col">Ukuran</th><th scope="col">BFS</th><th scope="col">A* (AI)</th></tr>
+          <tr><th scope="col">Hasil</th><th scope="col" class="bfs">BFS</th><th scope="col" class="astar">A* (AI)</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Langkah</th><td id="bfs-moves">-</td><td id="astar-moves">-</td></tr>
-          <tr><th scope="row">Node diperiksa</th><td id="bfs-nodes">-</td><td id="astar-nodes">-</td></tr>
-          <tr><th scope="row">Waktu (ms)</th><td id="bfs-time">-</td><td id="astar-time">-</td></tr>
+          <tr><th scope="row">Langkah solusi</th><td id="bfs-moves" class="bfs">-</td><td id="astar-moves" class="astar">-</td></tr>
+          <tr><th scope="row">Node diperiksa</th><td id="bfs-nodes" class="bfs">-</td><td id="astar-nodes" class="astar">-</td></tr>
+          <tr><th scope="row">g: langkah dari awal</th><td id="bfs-g" class="bfs">-</td><td id="astar-g" class="astar">-</td></tr>
+          <tr><th scope="row">h: perkiraan sisa</th><td id="bfs-h" class="bfs">-</td><td id="astar-h" class="astar">-</td></tr>
+          <tr><th scope="row">f = g + h</th><td id="bfs-f" class="bfs">-</td><td id="astar-f" class="astar">-</td></tr>
+          <tr><th scope="row">Menunggu diperiksa</th><td id="bfs-frontier" class="bfs">-</td><td id="astar-frontier" class="astar">-</td></tr>
+          <tr><th scope="row">Waktu (ms)</th><td id="bfs-time" class="bfs">-</td><td id="astar-time" class="astar">-</td></tr>
         </tbody>
       </table>
+      <div class="buttons run">
+        <button id="compare" type="button">Bandingkan sekaligus</button>
+        <button id="stop" type="button" hidden>Hentikan</button>
+      </div>
     </section>
   </main>
 
@@ -115,8 +105,10 @@
     <ol>
       <li>Klik kotak bergaris oranye untuk menggesernya ke ruang kosong.</li>
       <li>Kotak berubah hijau jika posisinya sudah benar.</li>
-      <li>Bingung? Klik <strong>Beri petunjuk 1 langkah</strong> atau <strong>Selesaikan dengan AI</strong>.</li>
+      <li>Bingung? Klik <strong>Beri petunjuk 1 langkah</strong> atau <strong>Selesaikan dengan A*</strong>.</li>
     </ol>
+    <h3>Beda BFS dan A*</h3>
+    <p>BFS memeriksa semua kemungkinan tingkat demi tingkat tanpa perkiraan. A* (AI) memakai perkiraan jarak ke target (Manhattan distance), jadi memeriksa jauh lebih sedikit susunan. Coba di panel <strong>Uji algoritma</strong>.</p>
     <form method="dialog">
       <button class="primary">Mengerti</button>
     </form>
