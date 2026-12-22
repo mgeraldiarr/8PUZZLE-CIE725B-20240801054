@@ -32,7 +32,7 @@
         <h2 id="ai-title">Bantuan AI</h2>
         <p>AI memakai algoritma A* untuk mencari jalan tersingkat ke target.</p>
       </div>
-      <button id="solve" type="button" class="primary">Selesaikan dengan AI</button>
+      <button id="solve" type="button" class="primary">Selesaikan dengan A*</button>
       <button id="hint" type="button">Beri petunjuk 1 langkah</button>
 
       <div id="player" hidden>
@@ -61,7 +61,33 @@
           <button id="apply" type="submit">Terapkan</button>
         </div>
       </form>
-      <button id="compare" type="button">Bandingkan A* dan BFS</button>
+      <div class="buttons run">
+        <button id="run-bfs" type="button">Jalankan BFS</button>
+        <button id="run-astar" type="button">Jalankan A*</button>
+      </div>
+      <div>
+        <label for="speed">Kecepatan proses</label>
+        <select id="speed">
+          <option value="slow">Lambat: 2 node/detik</option>
+          <option value="medium" selected>Sedang: 20 node/detik</option>
+          <option value="fast">Cepat: &plusmn;1.000 node/detik</option>
+          <option value="max">Sangat cepat: puzzle sulit</option>
+        </select>
+      </div>
+
+      <div id="process" class="process" hidden>
+        <p><strong id="process-title">Proses BFS</strong>: papan menampilkan susunan yang sedang diperiksa.</p>
+        <dl>
+          <dt>Node diperiksa</dt><dd id="process-nodes">0</dd>
+          <dt>g: langkah dari awal</dt><dd id="process-g">-</dd>
+          <dt>h: perkiraan sisa langkah</dt><dd id="process-h">-</dd>
+          <dt>f = g + h</dt><dd id="process-f">-</dd>
+          <dt>Menunggu diperiksa</dt><dd id="process-frontier">-</dd>
+        </dl>
+        <button id="stop" type="button">Hentikan</button>
+      </div>
+
+      <button id="compare" type="button">Bandingkan keduanya sekaligus</button>
       <table>
         <caption>Hasil</caption>
         <thead>

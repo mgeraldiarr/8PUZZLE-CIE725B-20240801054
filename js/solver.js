@@ -29,20 +29,23 @@ function makeResult(algorithm, path, nodesExpanded, startTime) {
 
 // Breadth-First Search: jelajahi state level demi level memakai queue (FIFO).
 // Selalu menemukan solusi dengan jumlah langkah minimum.
-export function bfs(start) {
+// Generator: berhenti (yield) setiap kali satu node diperiksa agar prosesnya
+// bisa ditampilkan di layar; nilai return-nya adalah hasil akhir.
+export function* bfsSteps(start) {
   const startTime = performance.now();
   if (!isSolvable(start)) return makeResult("bfs", null, 0, startTime);
 
   const startKey = toKey(start);
   const parent = new Map([[startKey, null]]); // sekaligus berfungsi sebagai visited set
-  const queue = [start];
+  const queue = [{ state: start, depth: 0 }];
   let head = 0; // pointer depan queue; lebih cepat daripada queue.shift()
   let nodesExpanded = 0;
 
   while (head < queue.length) {
-    const state = queue[head++];
+    const { state, depth } = queue[head++];
     nodesExpanded++;
     const key = toKey(state);
+    yield { state, nodesExpanded, g: depth, frontier: queue.length - head };
 
     if (isGoal(state)) {
       return makeResult(
@@ -57,7 +60,7 @@ export function bfs(start) {
       const nextKey = toKey(next);
       if (!parent.has(nextKey)) {
         parent.set(nextKey, key);
-        queue.push(next);
+        queue.push({ state: next, depth: depth + 1 });
       }
     }
   }
@@ -126,7 +129,8 @@ class MinHeap {
 
 // A*: selalu periksa node dengan f(n) = g(n) + h(n) terkecil lebih dulu.
 // g = langkah dari start, h = Manhattan distance ke goal.
-export function astar(start) {
+// Generator, sama seperti bfsSteps.
+export function* astarSteps(start) {
   const startTime = performance.now();
   if (!isSolvable(start)) return makeResult("astar", null, 0, startTime);
 
@@ -139,11 +143,12 @@ export function astar(start) {
   let nodesExpanded = 0;
 
   while (open.size > 0) {
-    const { state, g } = open.pop();
+    const { state, g, f } = open.pop();
     const key = toKey(state);
     if (closed.has(key)) continue; // salinan lama dengan f lebih besar
     closed.add(key);
     nodesExpanded++;
+    yield { state, nodesExpanded, g, h: f - g, f, frontier: open.size };
 
     if (isGoal(state)) {
       return makeResult(
@@ -167,9 +172,29 @@ export function astar(start) {
   return makeResult("astar", null, nodesExpanded, startTime);
 }
 
+// Generator pencarian sesuai nama algoritma.
+export function searchSteps(start, algorithm) {
+  if (algorithm === "bfs") return bfsSteps(start);
+  if (algorithm === "astar") return astarSteps(start);
+  throw new Error(`Algoritma tidak dikenal: ${algorithm}`);
+}
+
+// Jalankan generator sampai selesai tanpa jeda, lalu kembalikan hasil akhirnya.
+function runToEnd(steps) {
+  let item = steps.next();
+  while (!item.done) item = steps.next();
+  return item.value;
+}
+
+export function bfs(start) {
+  return runToEnd(bfsSteps(start));
+}
+
+export function astar(start) {
+  return runToEnd(astarSteps(start));
+}
+
 // Pintu masuk tunggal untuk UI, worker, benchmark, dan test.
 export function solve(start, algorithm = "bfs") {
-  if (algorithm === "bfs") return bfs(start);
-  if (algorithm === "astar") return astar(start);
-  throw new Error(`Algoritma tidak dikenal: ${algorithm}`);
+  return runToEnd(searchSteps(start, algorithm));
 }

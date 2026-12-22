@@ -2,6 +2,14 @@
 import { SIZE, GOAL, NEIGHBORS, isGoal, isSolvable, moveTile, parseState, randomState } from './puzzle.js';
 
 const ALGORITHMS = ['bfs', 'astar'];
+const NAMES = { bfs: 'BFS', astar: 'A*' };
+// Kecepatan tampilan proses: periksa `batch` node, lalu jeda `delay` milidetik.
+const SPEEDS = {
+  slow: { batch: 1, delay: 500 },
+  medium: { batch: 1, delay: 50 },
+  fast: { batch: 20, delay: 16 },
+  max: { batch: 2000, delay: 0 },
+};
 const READY = 'Giliranmu: klik kotak bergaris oranye untuk menggesernya.';
 const UNSOLVABLE = 'Susunan ini tidak mungkin diselesaikan (inversion ganjil). Coba susunan lain.';
 const $ = (id) => document.getElementById(id);
@@ -13,6 +21,8 @@ let step = 0;
 let manualMoves = 0;
 let searching = false;
 let purpose = 'solve'; // alasan pencarian: 'solve', 'hint', atau 'compare'
+let solvedBy = 'astar'; // algoritma yang menghasilkan solusi di `path`
+let visual = null; // algoritma yang prosesnya sedang ditampilkan
 let hintValue = null; // angka kotak yang disarankan AI
 let timer = null; // tidak null selama animasi berjalan
 
@@ -54,7 +64,9 @@ function render() {
   $('step').textContent = `${step} / ${lastStep}`;
   $('play').textContent = timer === null ? 'Putar' : 'Jeda';
 
-  for (const id of ['solve', 'hint', 'compare', 'shuffle', 'reset', 'apply']) $(id).disabled = locked;
+  $('board').classList.toggle('live', visual !== null);
+  for (const id of ['solve', 'hint', 'compare', 'run-bfs', 'run-astar', 'shuffle', 'reset', 'apply']) $(id).disabled = locked;
+  $('stop').hidden = visual === null;
   $('player').hidden = lastStep === 0;
   $('play').disabled = searching;
   $('first').disabled = $('prev').disabled = locked || step === 0;
@@ -98,17 +110,84 @@ function search(algorithms, reason) {
   hintValue = null;
   setStatus(reason === 'compare' ? 'Membandingkan A* dan BFS...' : 'AI sedang berpikir...');
   render();
-  worker.postMessage({ state: puzzle, algorithms });
+  worker.postMessage({ type: 'solve', state: puzzle, algorithms });
 }
 
-worker.onmessage = (event) => {
-  const results = event.data;
+function showResult({ algorithm, found, moves, nodesExpanded, timeMs }) {
+  $(`${algorithm}-moves`).textContent = found ? moves : 'Tidak ada';
+  $(`${algorithm}-nodes`).textContent = nodesExpanded.toLocaleString('id-ID');
+  $(`${algorithm}-time`).textContent = timeMs.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+}
+
+// Tampilkan proses BFS atau A* langkah demi langkah di papan utama.
+function visualize(algorithm) {
+  searching = true;
+  visual = algorithm;
+  board = puzzle;
+  path = [];
+  step = 0;
+  hintValue = null;
+  $('process').hidden = false;
+  $('process-title').textContent = `Proses ${NAMES[algorithm]}`;
+  for (const field of ['nodes', 'g', 'h', 'f', 'frontier']) $(`process-${field}`).textContent = '-';
+  setStatus(`${NAMES[algorithm]} sedang mencari. Perhatikan papan dan angka di panel Uji algoritma.`);
+  render();
+  worker.postMessage({ type: 'visualize', state: puzzle, algorithm, speed: SPEEDS[$('speed').value] });
+}
+
+function showProgress({ state, nodesExpanded, g, h, f, frontier }) {
+  board = state;
+  $('process-nodes').textContent = nodesExpanded.toLocaleString('id-ID');
+  $('process-g').textContent = g;
+  $('process-h').textContent = h ?? '-';
+  $('process-f').textContent = f ?? '-';
+  $('process-frontier').textContent = frontier.toLocaleString('id-ID');
+  render();
+}
+
+function finishVisual(result) {
+  const name = NAMES[visual];
   searching = false;
-  for (const { algorithm, found, moves, nodesExpanded, timeMs } of results) {
-    $(`${algorithm}-moves`).textContent = found ? moves : 'Tidak ada';
-    $(`${algorithm}-nodes`).textContent = nodesExpanded.toLocaleString('id-ID');
-    $(`${algorithm}-time`).textContent = timeMs.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  visual = null;
+  board = puzzle;
+  showResult(result);
+  if (!result.found) {
+    setStatus(UNSOLVABLE, true);
+    render();
+  } else if (result.moves === 0) {
+    setStatus('Puzzle sudah selesai. Klik Acak puzzle untuk mulai lagi.');
+    render();
+  } else {
+    path = result.path;
+    solvedBy = result.algorithm;
+    const nodes = result.nodesExpanded.toLocaleString('id-ID');
+    setStatus(`${name} memeriksa ${nodes} node dan menemukan solusi ${result.moves} langkah. Ini solusinya.`);
+    play();
   }
+}
+
+worker.onmessage = ({ data }) => {
+  if (data.type === 'progress') {
+    if (visual !== null) showProgress(data);
+    return;
+  }
+  if (data.type === 'done') {
+    finishVisual(data.result);
+    return;
+  }
+  if (data.type === 'stopped') {
+    if (visual === null) return; // pencarian sudah selesai sebelum dihentikan
+    searching = false;
+    visual = null;
+    board = puzzle;
+    setStatus('Pencarian dihentikan.');
+    render();
+    return;
+  }
+
+  const { results } = data;
+  searching = false;
+  results.forEach(showResult);
 
   const result = results.find(({ algorithm }) => algorithm === 'astar');
   if (result.moves < 1) {
@@ -121,6 +200,7 @@ worker.onmessage = (event) => {
     render();
   } else {
     path = result.path;
+    solvedBy = 'astar';
     if (purpose === 'solve') {
       setStatus(`AI menemukan jalan tersingkat: ${result.moves} langkah. Perhatikan papannya.`);
       play();
@@ -135,6 +215,7 @@ worker.onmessage = (event) => {
 
 worker.onerror = () => {
   searching = false;
+  visual = null;
   setStatus('Solver gagal dijalankan. Muat ulang halaman.', true);
   render();
 };
@@ -157,7 +238,7 @@ function play() {
     goToStep(step + 1);
     if (step === path.length - 1) {
       pause();
-      setStatus(`AI menyelesaikan puzzle dalam ${step} langkah!`);
+      setStatus(`${solvedBy === 'astar' ? 'AI (A*)' : 'BFS'} menyelesaikan puzzle dalam ${step} langkah!`);
     } else {
       timer = setTimeout(tick, Number($('delay').value));
     }
@@ -169,6 +250,12 @@ function play() {
 $('solve').addEventListener('click', () => search(['astar'], 'solve'));
 $('hint').addEventListener('click', () => search(['astar'], 'hint'));
 $('compare').addEventListener('click', () => search(['bfs', 'astar'], 'compare'));
+$('run-bfs').addEventListener('click', () => visualize('bfs'));
+$('run-astar').addEventListener('click', () => visualize('astar'));
+$('stop').addEventListener('click', () => worker.postMessage({ type: 'stop' }));
+$('speed').addEventListener('change', () => {
+  if (visual !== null) worker.postMessage({ type: 'speed', speed: SPEEDS[$('speed').value] });
+});
 $('shuffle').addEventListener('click', () => {
   setPuzzle(randomState());
   setStatus(READY);
@@ -213,7 +300,7 @@ $('help').addEventListener('click', (event) => {
 // menggeser kotak di bawah ruang kosong ke atas.
 const ARROWS = { ArrowUp: SIZE, ArrowDown: -SIZE, ArrowLeft: 1, ArrowRight: -1 };
 document.addEventListener('keydown', (event) => {
-  if (!(event.key in ARROWS) || event.target.tagName === 'INPUT' || $('help').open) return;
+  if (!(event.key in ARROWS) || ['INPUT', 'SELECT'].includes(event.target.tagName) || $('help').open) return;
   event.preventDefault();
   manualMove(board.indexOf(0) + ARROWS[event.key]);
 });
