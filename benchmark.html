@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmark 8 Puzzle</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/benchmark.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Benchmark 8 Puzzle</h1>
+      <p>Berapa banyak problem yang dapat diselesaikan program ini?</p>
+    </div>
+    <a class="button" href="index.html">Kembali ke permainan</a>
+  </header>
+
+  <main class="bench">
+    <section class="panel" aria-labelledby="count-title">
+      <h2 id="count-title">1. Semua susunan yang bisa diselesaikan</h2>
+      <p>Program memeriksa seluruh susunan papan dengan BFS mundur dari target.</p>
+      <p class="big"><strong id="count-total">Menghitung...</strong></p>
+      <p id="count-detail"></p>
+      <figure>
+        <div id="chart" class="chart" role="img" aria-label="Grafik jumlah susunan per jumlah langkah minimum"></div>
+        <figcaption>Banyak susunan menurut jumlah langkah minimum (0 sampai 31)</figcaption>
+      </figure>
+      <details>
+        <summary>Lihat angka per jumlah langkah</summary>
+        <table>
+          <thead><tr><th scope="col">Langkah minimum</th><th scope="col">Banyak susunan</th></tr></thead>
+          <tbody id="depth-table"></tbody>
+        </table>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="random-title">
+      <h2 id="random-title">2. Uji puzzle acak</h2>
+      <p>Program membuat puzzle acak lalu menyelesaikannya dengan BFS dan A*. Seed yang sama selalu menghasilkan puzzle yang sama.</p>
+      <form id="random-form" class="bench-form">
+        <label>Jumlah puzzle <input id="count" type="number" min="1" max="1000" value="100" required></label>
+        <label>Seed <input id="seed" type="number" min="0" value="2027" required></label>
+        <fieldset>
+          <legend>Algoritma</legend>
+          <label><input type="checkbox" name="algorithm" value="bfs" checked> BFS</label>
+          <label><input type="checkbox" name="algorithm" value="astar" checked> A* (AI)</label>
+        </fieldset>
+        <button id="run" type="submit" class="primary">Jalankan benchmark</button>
+      </form>
+      <progress id="progress" max="1" value="0" hidden></progress>
+      <p id="random-status" role="status" aria-live="polite">BFS butuh sekitar 0,3 detik per puzzle, jadi 100 puzzle sekitar 30 detik.</p>
+      <table>
+        <thead><tr><th scope="col">Hasil</th><th scope="col">BFS</th><th scope="col">A* (AI)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Puzzle diuji</th><td id="bfs-tested">-</td><td id="astar-tested">-</td></tr>
+          <tr><th scope="row">Berhasil diselesaikan</th><td id="bfs-solved">-</td><td id="astar-solved">-</td></tr>
+          <tr><th scope="row">Rata-rata langkah</th><td id="bfs-avgMoves">-</td><td id="astar-avgMoves">-</td></tr>
+          <tr><th scope="row">Rata-rata node diperiksa</th><td id="bfs-avgNodes">-</td><td id="astar-avgNodes">-</td></tr>
+          <tr><th scope="row">Node terbanyak</th><td id="bfs-maxNodes">-</td><td id="astar-maxNodes">-</td></tr>
+          <tr><th scope="row">Rata-rata waktu (ms)</th><td id="bfs-avgTimeMs">-</td><td id="astar-avgTimeMs">-</td></tr>
+          <tr><th scope="row">Total waktu (detik)</th><td id="bfs-totalTimeMs">-</td><td id="astar-totalTimeMs">-</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

@@ -390,3 +390,110 @@ th:first-child {
     transition: none;
   }
 }
+
+/* ---------- Halaman benchmark ---------- */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+main.bench {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: none;
+}
+
+.bench p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.bench .big {
+  font-size: 1.8rem;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 140px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.chart span {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: var(--tile);
+}
+
+.bench figure {
+  margin: 0;
+}
+
+.bench figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.bench summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.bench-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.bench-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.bench-form input[type="number"] {
+  width: 110px;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.bench-form fieldset {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bench-form fieldset label {
+  display: flex;
+  align-items: center;
+}
+
+.bench-form legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+progress {
+  width: 100%;
+}
+
+@media (max-width: 959px) {
+  main.bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
